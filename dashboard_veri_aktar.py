@@ -2,8 +2,10 @@
 """Dashboard için verileri JSON olarak dışa aktar"""
 import sqlite3, json, os
 
-DB = r"C:\Users\EM-ISMAIL\AppData\Local\Temp\agph-work2\adana.sqlite"
-OUT = r"C:\Users\EM-ISMAIL\AppData\Local\Temp\agph-work2\dashboard"
+# Portable paths — çalıştırıldığı dizine göre hesaplanır
+BASE = os.path.dirname(os.path.abspath(__file__))
+DB = os.environ.get("AGPH_DB", os.path.join(BASE, "adana.sqlite"))
+OUT = os.path.join(BASE, "dashboard")
 os.makedirs(OUT, exist_ok=True)
 
 con = sqlite3.connect(DB)

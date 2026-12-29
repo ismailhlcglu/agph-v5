@@ -1,3 +1,9 @@
-data.js
-_dashboard_acik.html
+# Derleme çıktıları (oluşturulan dosyalar)
 agph_sifrelenmis.html
+
+# Şifre dosyası — ASLA commit etme
+.web_sifre
+
+# Veritabanı (GitHub Release'de tutulur)
+*.sqlite
+*.sqlite.bak*

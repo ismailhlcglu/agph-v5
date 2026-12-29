@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AGPH v5">
+<meta name="theme-color" content="#3b82f6">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>AGPH v5 — Adana Gayrimenkul Bilgi Havuzu</title>
+<style>
+:root {
+  --bg: #0f172a; --bg2: #1e293b; --bg3: #334155;
+  --text: #f1f5f9; --text2: #94a3b8; --text3: #64748b;
+  --accent: #3b82f6; --accent2: #60a5fa; --accent-bg: rgba(59,130,246,.12);
+  --green: #22c55e; --green-bg: rgba(34,197,94,.12);
+  --orange: #f59e0b; --orange-bg: rgba(245,158,11,.12);
+  --red: #ef4444; --red-bg: rgba(239,68,68,.12);
+  --purple: #a855f7; --purple-bg: rgba(168,85,247,.12);
+  --border: #334155; --shadow: 0 4px 24px rgba(0,0,0,.3);
+  --radius: 12px; --radius-sm: 8px;
+}
+html.light {
+  --bg: #f8fafc; --bg2: #ffffff; --bg3: #e2e8f0;
+  --text: #0f172a; --text2: #475569; --text3: #94a3b8;
+  --border: #e2e8f0; --shadow: 0 4px 24px rgba(0,0,0,.08);
+  --accent-bg: rgba(59,130,246,.08); --green-bg: rgba(34,197,94,.08);
+  --orange-bg: rgba(245,158,11,.08); --red-bg: rgba(239,68,68,.08);
+  --purple-bg: rgba(168,85,247,.08);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg); color: var(--text); line-height: 1.5; }
+a { color: var(--accent2); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Header */
+.header { background: var(--bg2); border-bottom: 1px solid var(--border); padding: 16px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  position: sticky; top: 0; z-index: 100; backdrop-filter: blur(12px); }
+.header h1 { font-size: 1.25rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+.header h1 span { font-size: .75rem; color: var(--accent); background: var(--accent-bg);
+  padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+.header-actions { display: flex; gap: 8px; align-items: center; }
+.theme-btn { background: var(--bg3); border: none; color: var(--text); padding: 8px 12px;
+  border-radius: var(--radius-sm); cursor: pointer; font-size: .875rem; }
+.theme-btn:hover { background: var(--accent); color: white; }
+
+/* Container */
+.container { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+/* Stat Cards */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 20px; transition: transform .15s, box-shadow .15s; }
+.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.stat-card .label { font-size: .75rem; color: var(--text3); text-transform: uppercase;
+  letter-spacing: .05em; font-weight: 600; margin-bottom: 4px; }
+.stat-card .value { font-size: 2rem; font-weight: 800; letter-spacing: -.02em; }
+.stat-card .sub { font-size: .8rem; color: var(--text2); margin-top: 4px; }
+.stat-card.blue .value { color: var(--accent); }
+.stat-card.green .value { color: var(--green); }
+.stat-card.orange .value { color: var(--orange); }
+.stat-card.purple .value { color: var(--purple); }
+
+/* Tabs */
+.tabs { display: flex; gap: 4px; margin-bottom: 24px; background: var(--bg2);
+  border-radius: var(--radius); padding: 4px; border: 1px solid var(--border);
+  overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.tab { padding: 10px 20px; border-radius: var(--radius-sm); cursor: pointer;
+  font-weight: 600; font-size: .875rem; color: var(--text2); white-space: nowrap;
+  transition: all .15s; border: none; background: none; }
+.tab:hover { color: var(--text); background: var(--bg3); }
+.tab.active { color: white; background: var(--accent); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+/* Search */
+.search-bar { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+.search-input { flex: 1; min-width: 200px; padding: 12px 16px; background: var(--bg2);
+  border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text);
+  font-size: .95rem; outline: none; }
+.search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+.filter-select { padding: 12px 16px; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); color: var(--text); font-size: .875rem; outline: none;
+  min-width: 150px; }
+.filter-select:focus { border-color: var(--accent); }
+.result-count { font-size: .8rem; color: var(--text3); padding: 8px 0; }
+
+/* Table */
+.table-wrap { overflow-x: auto; border-radius: var(--radius); border: 1px solid var(--border); }
+table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+thead { background: var(--bg3); position: sticky; top: 0; }
+th { padding: 12px 16px; text-align: left; font-weight: 600; color: var(--text2);
+  font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap;
+  cursor: pointer; user-select: none; }
+th:hover { color: var(--accent); }
+th .sort-icon { margin-left: 4px; opacity: .3; }
+th.sorted .sort-icon { opacity: 1; color: var(--accent); }
+td { padding: 10px 16px; border-top: 1px solid var(--border); vertical-align: top; }
+tr:hover { background: var(--accent-bg); }
+.phone-link { color: var(--green); font-weight: 600; white-space: nowrap; }
+.role-badge { display: inline-block; padding: 2px 8px; border-radius: 999px;
+  font-size: .7rem; font-weight: 600; }
+.role-broker_owner { background: var(--orange-bg); color: var(--orange); }
+.role-consultant { background: var(--accent-bg); color: var(--accent); }
+.role-manager { background: var(--purple-bg); color: var(--purple); }
+.role-broker { background: var(--green-bg); color: var(--green); }
+.district-tag { display: inline-block; padding: 2px 10px; border-radius: 999px;
+  font-size: .75rem; font-weight: 500; background: var(--bg3); color: var(--text2); }
+
+/* Charts */
+.chart-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; }
+.chart-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 24px; }
+.chart-card h3 { font-size: 1rem; font-weight: 700; margin-bottom: 16px; }
+.bar-chart { display: flex; flex-direction: column; gap: 8px; }
+.bar-row { display: flex; align-items: center; gap: 12px; }
+.bar-label { width: 120px; font-size: .8rem; color: var(--text2); text-align: right;
+  flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar-track { flex: 1; height: 28px; background: var(--bg3); border-radius: 6px; overflow: hidden;
+  position: relative; }
+.bar-fill { height: 100%; border-radius: 6px; display: flex; align-items: center;
+  padding-left: 10px; font-size: .75rem; font-weight: 700; color: white;
+  transition: width .5s ease; min-width: 30px; }
+.bar-fill.blue { background: linear-gradient(90deg, var(--accent), #818cf8); }
+.bar-fill.green { background: linear-gradient(90deg, var(--green), #4ade80); }
+.bar-fill.orange { background: linear-gradient(90deg, var(--orange), #fbbf24); }
+.bar-fill.purple { background: linear-gradient(90deg, var(--purple), #c084fc); }
+.bar-value { width: 60px; font-size: .8rem; font-weight: 600; text-align: right; flex-shrink: 0; }
+
+/* Pagination */
+.pagination { display: flex; justify-content: center; gap: 4px; margin-top: 20px; flex-wrap: wrap; }
+.page-btn { padding: 8px 14px; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); cursor: pointer; font-size: .8rem; color: var(--text);
+  font-weight: 500; }
+.page-btn:hover { background: var(--bg3); }
+.page-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+.page-btn:disabled { opacity: .3; cursor: default; }
+
+/* Export */
+.export-btn { padding: 10px 20px; background: var(--green); color: white; border: none;
+  border-radius: var(--radius-sm); cursor: pointer; font-weight: 600; font-size: .875rem; }
+.export-btn:hover { opacity: .9; }
+
+/* Map placeholder */
+.map-info { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 40px; text-align: center; }
+.map-info h3 { font-size: 1.25rem; margin-bottom: 12px; }
+.map-info p { color: var(--text2); max-width: 500px; margin: 0 auto; }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .container { padding: 12px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .stat-card { padding: 14px; }
+  .stat-card .value { font-size: 1.5rem; }
+  .header h1 { font-size: 1rem; }
+  .chart-grid { grid-template-columns: 1fr; }
+  .bar-label { width: 80px; font-size: .7rem; }
+  .search-bar { flex-direction: column; }
+  .tabs { gap: 2px; padding: 3px; }
+  .tab { padding: 8px 12px; font-size: .8rem; }
+  td, th { padding: 8px 10px; font-size: .78rem; }
+}
+@media (max-width: 480px) {
+  .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .stat-card .value { font-size: 1.3rem; }
+}
+
+/* Loading */
+.loading { text-align: center; padding: 60px; color: var(--text3); }
+.loading .spinner { width: 40px; height: 40px; border: 3px solid var(--border);
+  border-top-color: var(--accent); border-radius: 50%; animation: spin 1s linear infinite;
+  margin: 0 auto 16px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Detail modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.6);
+  z-index: 200; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay.active { display: flex; }
+.modal { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  max-width: 700px; width: 100%; max-height: 85vh; overflow-y: auto; padding: 28px;
+  box-shadow: var(--shadow); }
+.modal h2 { font-size: 1.25rem; margin-bottom: 16px; }
+.modal .close-btn { float: right; background: none; border: none; color: var(--text3);
+  font-size: 1.5rem; cursor: pointer; line-height: 1; }
+.modal .close-btn:hover { color: var(--text); }
+.detail-grid { display: grid; grid-template-columns: 140px 1fr; gap: 8px; font-size: .9rem; }
+.detail-label { color: var(--text3); font-weight: 600; }
+.detail-value { color: var(--text); word-break: break-all; }
+.detail-section { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); }
+.detail-section h4 { font-size: .9rem; color: var(--accent); margin-bottom: 8px; }
+.person-row { display: flex; justify-content: space-between; padding: 6px 0;
+  border-bottom: 1px solid var(--border); font-size: .85rem; }
+
+/* WhatsApp */
+.wa-link { color: #25d366; font-weight: 600; margin-left: 6px; text-decoration: none; font-size: .85rem; }
+.wa-link:hover { text-decoration: underline; }
+
+/* Copy button */
+.copy-btn { background: none; border: none; cursor: pointer; font-size: .85rem; color: var(--text3);
+  padding: 2px 4px; margin-left: 4px; border-radius: 4px; }
+.copy-btn:hover { color: var(--accent); background: var(--accent-bg); }
+.copy-btn.copied { color: var(--green); }
+
+/* Person modal */
+.person-link { cursor: pointer; color: var(--accent2); }
+.person-link:hover { text-decoration: underline; }
+
+/* Data quality */
+.quality-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-top: 20px; }
+.quality-card { background: var(--bg2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 20px; }
+.quality-card h4 { font-size: .9rem; font-weight: 700; margin-bottom: 12px; display: flex;
+  align-items: center; gap: 8px; }
+.quality-card .q-value { font-size: 1.5rem; font-weight: 800; }
+.quality-card .q-desc { font-size: .8rem; color: var(--text2); margin-top: 4px; }
+.q-good { color: var(--green); }
+.q-warn { color: var(--orange); }
+.q-bad { color: var(--red); }
+
+/* Updated timestamp */
+.updated-badge { font-size: .7rem; color: var(--text3); background: var(--bg3);
+  padding: 2px 8px; border-radius: 999px; }
+
+/* Phone cell with actions */
+.phone-cell { display: flex; align-items: center; gap: 4px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>AGPH <span>v5</span></h1>
+  <div class="header-actions">
+    <span class="updated-badge" id="updatedBadge"></span>
+    <button class="theme-btn" onclick="toggleTheme()" title="Tema degistir">🌓</button>
+    <button class="export-btn" onclick="exportCSV()">📥 CSV</button>
+  </div>
+</div>
+
+<div class="container">
+  <!-- Stats -->
+  <div class="stats-grid" id="statsGrid"></div>
+
+  <!-- Tabs -->
+  <div class="tabs" id="tabs">
+    <button class="tab active" data-tab="overview">Genel Bakis</button>
+    <button class="tab" data-tab="offices">Ofisler</button>
+    <button class="tab" data-tab="people">Kisiler</button>
+    <button class="tab" data-tab="phones">Telefonlar</button>
+    <button class="tab" data-tab="analytics">Analiz</button>
+  </div>
+
+  <!-- Overview -->
+  <div class="tab-content active" id="tab-overview">
+    <div class="chart-grid" id="overviewCharts"></div>
+  </div>
+
+  <!-- Offices -->
+  <div class="tab-content" id="tab-offices">
+    <div class="search-bar">
+      <input class="search-input" id="officeSearch" placeholder="Ofis ara... (ad, adres, telefon)">
+      <select class="filter-select" id="officeDistrict"><option value="">Tum Ilceler</option></select>
+      <select class="filter-select" id="officeType">
+        <option value="">Tum Tipler</option>
+        <option value="independent">Bagimsiz</option>
+        <option value="franchise">Franchise</option>
+        <option value="developer">Gelistirici</option>
+        <option value="sales_office">Satis Ofisi</option>
+      </select>
+      <select class="filter-select" id="officePhone">
+        <option value="">Telefon Filtre</option>
+        <option value="yes">Telefonlu</option>
+        <option value="no">Telefonsuz</option>
+      </select>
+    </div>
+    <div class="result-count" id="officeCount"></div>
+    <div class="table-wrap"><table id="officeTable">
+      <thead><tr>
+        <th data-sort="name">Ad <span class="sort-icon">↕</span></th>
+        <th data-sort="district">Ilce <span class="sort-icon">↕</span></th>
+        <th data-sort="business_phone">Telefon <span class="sort-icon">↕</span></th>
+        <th data-sort="kisi_sayisi">Kisi <span class="sort-icon">↕</span></th>
+        <th data-sort="website">Website</th>
+        <th data-sort="brand">Marka</th>
+      </tr></thead>
+      <tbody id="officeBody"></tbody>
+    </table></div>
+    <div class="pagination" id="officePag"></div>
+  </div>
+
+  <!-- People -->
+  <div class="tab-content" id="tab-people">
+    <div class="search-bar">
+      <input class="search-input" id="peopleSearch" placeholder="Kisi ara... (ad, ofis, telefon)">
+      <select class="filter-select" id="peopleDistrict"><option value="">Tum Ilceler</option></select>
+      <select class="filter-select" id="peopleRole"><option value="">Tum Roller</option></select>
+      <select class="filter-select" id="peoplePhone">
+        <option value="">Telefon Filtre</option>
+        <option value="yes">Telefonlu</option>
+        <option value="no">Telefonsuz</option>
+      </select>
+    </div>
+    <div class="result-count" id="peopleCount"></div>
+    <div class="table-wrap"><table id="peopleTable">
+      <thead><tr>
+        <th data-sort="full_name">Ad Soyad <span class="sort-icon">↕</span></th>
+        <th data-sort="role">Rol <span class="sort-icon">↕</span></th>
+        <th data-sort="phone">Telefon <span class="sort-icon">↕</span></th>
+        <th data-sort="email">E-posta</th>
+        <th data-sort="offices">Ofis <span class="sort-icon">↕</span></th>
+        <th data-sort="districts">Ilce <span class="sort-icon">↕</span></th>
+      </tr></thead>
+      <tbody id="peopleBody"></tbody>
+    </table></div>
+    <div class="pagination" id="peoplePag"></div>
+  </div>
+
+  <!-- Phones -->
+  <div class="tab-content" id="tab-phones">
+    <div class="search-bar">
+      <input class="search-input" id="phoneSearch" placeholder="Telefon veya isim ara...">
+      <select class="filter-select" id="phoneDistrict"><option value="">Tum Ilceler</option></select>
+    </div>
+    <div class="result-count" id="phoneCount"></div>
+    <div class="table-wrap"><table id="phoneTable">
+      <thead><tr>
+        <th data-sort="full_name">Ad Soyad <span class="sort-icon">↕</span></th>
+        <th data-sort="phone">Telefon <span class="sort-icon">↕</span></th>
+        <th data-sort="role">Rol</th>
+        <th data-sort="offices">Ofis</th>
+        <th data-sort="districts">Ilce</th>
+      </tr></thead>
+      <tbody id="phoneBody"></tbody>
+    </table></div>
+    <div class="pagination" id="phonePag"></div>
+  </div>
+
+  <!-- Analytics -->
+  <div class="tab-content" id="tab-analytics">
+    <div class="chart-grid" id="analyticsCharts"></div>
+    <h3 style="margin-top:28px;font-size:1.1rem">Veri Kalitesi Göstergeleri</h3>
+    <div class="quality-grid" id="qualityGrid"></div>
+  </div>
+</div>
+
+<!-- Person Detail Modal -->
+<div class="modal-overlay" id="personModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal('personModal')">&times;</button>
+    <div id="personModalContent"></div>
+  </div>
+</div>
+
+<!-- Office Detail Modal -->
+<div class="modal-overlay" id="officeModal">
+  <div class="modal">
+    <button class="close-btn" onclick="closeModal('officeModal')">&times;</button>
+    <div id="officeModalContent"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+const D = AGPH_DATA;
+const PER_PAGE = 50;
+let currentSort = {};
+
+// ROLE LABELS
+const ROLE_TR = {
+  consultant:'Danışman', broker_owner:'Ofis Sahibi', broker:'Broker',
+  manager:'Yönetici', assistant:'Asistan', sales:'Satış', developer:'Geliştirici',
+  valuer:'Değerleme Uzm.', chair:'Başkan', representative:'Temsilci',
+  board:'Yönetim Kurulu', architect:'Mimar', engineer:'Mühendis',
+  media:'Medya', audit:'Denetçi', advisory:'Danışman (Advisory)'
+};
+
+// INIT
+function init() {
+  renderStats();
+  renderOverview();
+  renderAnalytics();
+  renderQuality();
+  populateFilters();
+  setupTabs();
+  setupSearch();
+  renderOffices();
+  renderPeople();
+  renderPhones();
+  renderUpdated();
+}
+
+// STATS
+function renderStats() {
+  const s = D.stats;
+  const cards = [
+    { label:'Toplam Ofis', value: fmt(s.offices), sub:`${fmt(s.offices_active)} aktif`, cls:'blue' },
+    { label:'Toplam Kişi', value: fmt(s.people), sub:`${fmt(s.people_phone)} telefonlu`, cls:'green' },
+    { label:'Telefonlu Kişi', value: fmt(s.people_phone), sub:`%${Math.round(s.people_phone/s.people*100)} oran`, cls:'green' },
+    { label:'Telefonlu Ofis', value: fmt(s.offices_phone), sub:`%${Math.round(s.offices_phone/s.offices*100)} oran`, cls:'orange' },
+    { label:'Kanıt Kaydı', value: fmt(s.evidence), sub:'Doğrulama verisi', cls:'purple' },
+    { label:'Platform Profili', value: fmt(s.platforms), sub:'116 farklı platform', cls:'blue' },
+  ];
+  document.getElementById('statsGrid').innerHTML = cards.map(c => `
+    <div class="stat-card ${c.cls}">
+      <div class="label">${c.label}</div>
+      <div class="value">${c.value}</div>
+      <div class="sub">${c.sub}</div>
+    </div>
+  `).join('');
+}
+
+// OVERVIEW CHARTS
+function renderOverview() {
+  const priority = D.district_stats.filter(d => ['Seyhan','Çukurova','Sarıçam','Yüreğir'].includes(d.district));
+  const maxOff = Math.max(...D.district_stats.map(d => d.office_count));
+  const topDistricts = D.district_stats.slice(0, 10);
+
+  document.getElementById('overviewCharts').innerHTML = `
+    <div class="chart-card">
+      <h3>İlçe Bazlı Ofis Sayısı</h3>
+      <div class="bar-chart">
+        ${topDistricts.map(d => `
+          <div class="bar-row">
+            <div class="bar-label">${d.district||'Bilinmiyor'}</div>
+            <div class="bar-track"><div class="bar-fill blue" style="width:${d.office_count/maxOff*100}%">${d.office_count}</div></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Öncelikli İlçeler — Kişi Telefon Oranı</h3>
+      <div class="bar-chart">
+        ${priority.map(d => {
+          const pct = d.people_count > 0 ? Math.round(d.people_with_phone/d.people_count*100) : 0;
+          return `
+          <div class="bar-row">
+            <div class="bar-label">${d.district}</div>
+            <div class="bar-track"><div class="bar-fill green" style="width:${pct}%">${pct}%</div></div>
+            <div class="bar-value">${d.people_with_phone}/${d.people_count}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Telefonlu vs Telefonsuz Ofisler</h3>
+      <div class="bar-chart">
+        ${topDistricts.map(d => {
+          const pct = d.office_count > 0 ? Math.round(d.offices_with_phone/d.office_count*100) : 0;
+          return `
+          <div class="bar-row">
+            <div class="bar-label">${d.district||'Bilinmiyor'}</div>
+            <div class="bar-track"><div class="bar-fill orange" style="width:${pct}%">${pct}%</div></div>
+            <div class="bar-value">${d.offices_with_phone}/${d.office_count}</div>
+          </div>`;
+        }).join('')}
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Platform Dağılımı (İlk 10)</h3>
+      <div class="bar-chart">
+        ${D.platform_stats.slice(0,10).map(p => `
+          <div class="bar-row">
+            <div class="bar-label">${p.name}</div>
+            <div class="bar-track"><div class="bar-fill purple" style="width:${p.cnt/D.platform_stats[0].cnt*100}%">${p.cnt}</div></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// ANALYTICS
+function renderAnalytics() {
+  const maxRole = Math.max(...D.roles.map(r => r.cnt));
+  document.getElementById('analyticsCharts').innerHTML = `
+    <div class="chart-card">
+      <h3>Rol Dağılımı</h3>
+      <div class="bar-chart">
+        ${D.roles.map(r => `
+          <div class="bar-row">
+            <div class="bar-label">${ROLE_TR[r.role]||r.role}</div>
+            <div class="bar-track"><div class="bar-fill blue" style="width:${r.cnt/maxRole*100}%">${r.cnt}</div></div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Marka Dağılımı</h3>
+      <div class="bar-chart">
+        ${D.brands.length ? D.brands.map(b => `
+          <div class="bar-row">
+            <div class="bar-label">${b.brand}</div>
+            <div class="bar-track"><div class="bar-fill orange" style="width:${b.cnt/D.brands[0].cnt*100}%">${b.cnt}</div></div>
+          </div>
+        `).join('') : '<p style="color:var(--text3)">Marka verisi sınırlı</p>'}
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Veri Kapsamı Özeti</h3>
+      <div class="bar-chart">
+        ${[
+          {l:'Telefonlu Ofis', v:D.stats.offices_phone, m:D.stats.offices, c:'green'},
+          {l:'Konumlu Ofis', v:D.stats.offices_location, m:D.stats.offices, c:'blue'},
+          {l:'Web Siteli Ofis', v:D.stats.offices_website, m:D.stats.offices, c:'purple'},
+          {l:'Telefonlu Kişi', v:D.stats.people_phone, m:D.stats.people, c:'green'},
+          {l:'E-postalı Kişi', v:D.stats.people_email, m:D.stats.people, c:'orange'},
+        ].map(x => `
+          <div class="bar-row">
+            <div class="bar-label">${x.l}</div>
+            <div class="bar-track"><div class="bar-fill ${x.c}" style="width:${x.v/x.m*100}%">${Math.round(x.v/x.m*100)}%</div></div>
+            <div class="bar-value">${fmt(x.v)}/${fmt(x.m)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+    <div class="chart-card">
+      <h3>Öncelikli 4 İlçe — Detay</h3>
+      <div style="overflow-x:auto">
+        <table style="width:100%;font-size:.85rem">
+          <thead><tr><th>İlçe</th><th>Ofis</th><th>Tel.Ofis</th><th>Kişi</th><th>Tel.Kişi</th><th>Kişi/Ofis</th></tr></thead>
+          <tbody>
+            ${D.district_stats.filter(d=>['Seyhan','Çukurova','Sarıçam','Yüreğir'].includes(d.district)).map(d=>`
+              <tr>
+                <td><strong>${d.district}</strong></td>
+                <td>${d.office_count}</td><td>${d.offices_with_phone}</td>
+                <td>${d.people_count}</td><td>${d.people_with_phone}</td>
+                <td>${d.office_count?Math.round(d.people_count/d.office_count*100)+'%':'-'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+// FILTERS
+function populateFilters() {
+  const districts = [...new Set(D.offices.map(o=>o.district).filter(Boolean))].sort();
+  const roles = [...new Set(D.people.map(p=>p.role).filter(Boolean))].sort();
+  ['officeDistrict','peopleDistrict','phoneDistrict'].forEach(id => {
+    const sel = document.getElementById(id);
+    if(sel) districts.forEach(d => { const o=document.createElement('option'); o.value=d; o.textContent=d; sel.appendChild(o); });
+  });
+  const roleSel = document.getElementById('peopleRole');
+  roles.forEach(r => { const o=document.createElement('option'); o.value=r; o.textContent=ROLE_TR[r]||r; roleSel.appendChild(o); });
+}
+
+// TABS
+function setupTabs() {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+      document.querySelectorAll('.tab-content').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      document.getElementById('tab-'+t.dataset.tab).classList.add('active');
+    });
+  });
+}
+
+// SEARCH DEBOUNCE
+function setupSearch() {
+  let timers = {};
+  const debounce = (id, fn) => {
+    document.getElementById(id).addEventListener('input', () => {
+      clearTimeout(timers[id]); timers[id] = setTimeout(fn, 200);
+    });
+  };
+  debounce('officeSearch', renderOffices);
+  debounce('peopleSearch', renderPeople);
+  debounce('phoneSearch', renderPhones);
+  ['officeDistrict','officeType','officePhone'].forEach(id =>
+    document.getElementById(id).addEventListener('change', renderOffices));
+  ['peopleDistrict','peopleRole','peoplePhone'].forEach(id =>
+    document.getElementById(id).addEventListener('change', renderPeople));
+  document.getElementById('phoneDistrict').addEventListener('change', renderPhones);
+}
+
+// OFFICE TABLE
+function renderOffices(page=1) {
+  const q = document.getElementById('officeSearch').value.toLowerCase();
+  const dist = document.getElementById('officeDistrict').value;
+  const type = document.getElementById('officeType').value;
+  const ph = document.getElementById('officePhone').value;
+
+  let filtered = D.offices.filter(o => {
+    if(q && !(o.name||'').toLowerCase().includes(q) && !(o.address||'').toLowerCase().includes(q)
+       && !(o.business_phone||'').includes(q) && !(o.brand||'').toLowerCase().includes(q)) return false;
+    if(dist && o.district !== dist) return false;
+    if(type && o.office_type !== type) return false;
+    if(ph === 'yes' && !o.business_phone) return false;
+    if(ph === 'no' && o.business_phone) return false;
+    return true;
+  });
+
+  if(currentSort.offices) {
+    const {key, dir} = currentSort.offices;
+    filtered.sort((a,b) => {
+      let va = a[key]||'', vb = b[key]||'';
+      if(typeof va === 'number') return dir*(va-vb);
+      return dir*String(va).localeCompare(String(vb),'tr');
+    });
+  }
+
+  document.getElementById('officeCount').textContent = `${fmt(filtered.length)} ofis bulundu`;
+  renderTable('officeBody', 'officePag', filtered, page, PER_PAGE, o => `
+    <td><a href="#" onclick="showOffice(${o.id});return false"><strong>${esc(o.name)}</strong></a></td>
+    <td><span class="district-tag">${esc(o.district||'-')}</span></td>
+    <td>${phoneCell(o.business_phone)}</td>
+    <td>${o.kisi_sayisi||0}</td>
+    <td>${o.website ? `<a href="${esc(o.website)}" target="_blank" rel="noopener">🌐</a>` : ''}</td>
+    <td>${esc(o.brand||'')}</td>
+  `, p => renderOffices(p));
+
+  setupSort('officeTable', 'offices', renderOffices);
+}
+
+// PEOPLE TABLE
+function renderPeople(page=1) {
+  const q = document.getElementById('peopleSearch').value.toLowerCase();
+  const dist = document.getElementById('peopleDistrict').value;
+  const role = document.getElementById('peopleRole').value;
+  const ph = document.getElementById('peoplePhone').value;
+
+  let filtered = D.people.filter(p => {
+    if(q && !(p.full_name||'').toLowerCase().includes(q) && !(p.offices||'').toLowerCase().includes(q)
+       && !(p.phone||'').includes(q)) return false;
+    if(dist && !(p.districts||'').includes(dist)) return false;
+    if(role && p.role !== role) return false;
+    if(ph === 'yes' && !p.phone) return false;
+    if(ph === 'no' && p.phone) return false;
+    return true;
+  });
+
+  if(currentSort.people) {
+    const {key, dir} = currentSort.people;
+    filtered.sort((a,b) => {
+      let va = a[key]||'', vb = b[key]||'';
+      return dir*String(va).localeCompare(String(vb),'tr');
+    });
+  }
+
+  document.getElementById('peopleCount').textContent = `${fmt(filtered.length)} kişi bulundu`;
+  renderTable('peopleBody', 'peoplePag', filtered, page, PER_PAGE, p => `
+    <td><a href="#" class="person-link" onclick="showPerson(${p.id});return false"><strong>${esc(p.full_name)}</strong></a></td>
+    <td><span class="role-badge role-${p.role}">${ROLE_TR[p.role]||p.role}</span></td>
+    <td>${phoneCell(p.phone)}</td>
+    <td>${p.email ? `<a href="mailto:${p.email}">${esc(p.email)}</a>` : ''}</td>
+    <td>${esc(p.offices||'-')}</td>
+    <td><span class="district-tag">${esc(p.districts||'-')}</span></td>
+  `, p => renderPeople(p));
+
+  setupSort('peopleTable', 'people', renderPeople);
+}
+
+// PHONES TABLE
+function renderPhones(page=1) {
+  const q = document.getElementById('phoneSearch').value.toLowerCase();
+  const dist = document.getElementById('phoneDistrict').value;
+
+  let filtered = D.people.filter(p => {
+    if(!p.phone) return false;
+    if(q && !(p.full_name||'').toLowerCase().includes(q) && !(p.phone||'').includes(q)
+       && !(p.offices||'').toLowerCase().includes(q)) return false;
+    if(dist && !(p.districts||'').includes(dist)) return false;
+    return true;
+  });
+
+  if(currentSort.phones) {
+    const {key, dir} = currentSort.phones;
+    filtered.sort((a,b) => dir*String(a[key]||'').localeCompare(String(b[key]||''),'tr'));
+  }
+
+  document.getElementById('phoneCount').textContent = `${fmt(filtered.length)} telefonlu kişi`;
+  renderTable('phoneBody', 'phonePag', filtered, page, PER_PAGE, p => `
+    <td><a href="#" class="person-link" onclick="showPerson(${p.id});return false"><strong>${esc(p.full_name)}</strong></a></td>
+    <td>${phoneCell(p.phone)}</td>
+    <td><span class="role-badge role-${p.role}">${ROLE_TR[p.role]||p.role}</span></td>
+    <td>${esc(p.offices||'-')}</td>
+    <td><span class="district-tag">${esc(p.districts||'-')}</span></td>
+  `, p => renderPhones(p));
+
+  setupSort('phoneTable', 'phones', renderPhones);
+}
+
+// TABLE RENDERER
+function renderTable(bodyId, pagId, data, page, perPage, rowFn, pageFn) {
+  const start = (page-1)*perPage;
+  const slice = data.slice(start, start+perPage);
+  document.getElementById(bodyId).innerHTML = slice.map(r => `<tr>${rowFn(r)}</tr>`).join('');
+
+  const totalPages = Math.ceil(data.length/perPage);
+  if(totalPages <= 1) { document.getElementById(pagId).innerHTML = ''; return; }
+
+  let pages = [];
+  if(page > 1) pages.push(`<button class="page-btn" data-page="${page-1}">◀</button>`);
+  for(let i = Math.max(1,page-3); i <= Math.min(totalPages,page+3); i++) {
+    pages.push(`<button class="page-btn ${i===page?'active':''}" data-page="${i}">${i}</button>`);
+  }
+  if(page < totalPages) pages.push(`<button class="page-btn" data-page="${page+1}">▶</button>`);
+  const pagEl = document.getElementById(pagId);
+  pagEl.innerHTML = pages.join('');
+  pagEl.querySelectorAll('.page-btn').forEach(btn => {
+    btn.addEventListener('click', () => pageFn(parseInt(btn.dataset.page)));
+  });
+}
+
+// SORT
+function setupSort(tableId, namespace, renderFn) {
+  document.querySelectorAll(`#${tableId} th[data-sort]`).forEach(th => {
+    th.onclick = () => {
+      const key = th.dataset.sort;
+      const prev = currentSort[namespace];
+      currentSort[namespace] = { key, dir: prev && prev.key===key ? -prev.dir : 1 };
+      document.querySelectorAll(`#${tableId} th`).forEach(x=>x.classList.remove('sorted'));
+      th.classList.add('sorted');
+      renderFn(1);
+    };
+  });
+}
+
+// OFFICE DETAIL
+function showOffice(id) {
+  const o = D.offices.find(x=>x.id===id);
+  if(!o) return;
+  const ppl = D.people.filter(p => (p.office_ids||'').split(',').includes(String(id)));
+
+  document.getElementById('officeModalContent').innerHTML = `
+    <h2>${esc(o.name)}</h2>
+    <div class="detail-grid">
+      <div class="detail-label">İlçe</div><div class="detail-value">${esc(o.district||'-')}</div>
+      <div class="detail-label">Adres</div><div class="detail-value">${esc(o.address||'-')}</div>
+      <div class="detail-label">Telefon</div><div class="detail-value">${o.business_phone ? `<a href="tel:${o.business_phone}" class="phone-link">${fmtPhone(o.business_phone)}</a>` : '—'}</div>
+      <div class="detail-label">E-posta</div><div class="detail-value">${o.email ? `<a href="mailto:${o.email}">${esc(o.email)}</a>` : '—'}</div>
+      <div class="detail-label">Website</div><div class="detail-value">${o.website ? `<a href="${esc(o.website)}" target="_blank">${esc(o.website)}</a>` : '—'}</div>
+      <div class="detail-label">Marka</div><div class="detail-value">${esc(o.brand||'—')}</div>
+      <div class="detail-label">Tip</div><div class="detail-value">${o.office_type||'—'}</div>
+      <div class="detail-label">Yetki Belge</div><div class="detail-value">${esc(o.license_no||'—')}</div>
+      <div class="detail-label">Durum</div><div class="detail-value">${o.active_status||'—'}</div>
+      ${o.latitude ? `<div class="detail-label">Konum</div><div class="detail-value"><a href="https://maps.google.com/?q=${o.latitude},${o.longitude}" target="_blank">📍 Haritada Gör</a></div>` : ''}
+    </div>
+    ${ppl.length ? `
+    <div class="detail-section">
+      <h4>Ekip (${ppl.length} kişi)</h4>
+      ${ppl.map(p => `
+        <div class="person-row">
+          <div><strong>${esc(p.full_name)}</strong> <span class="role-badge role-${p.role}">${ROLE_TR[p.role]||p.role}</span></div>
+          <div>${p.phone ? `<a href="tel:${p.phone}" class="phone-link">${fmtPhone(p.phone)}</a>` : '—'}</div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  `;
+  document.getElementById('officeModal').classList.add('active');
+}
+
+// PERSON DETAIL
+function showPerson(id) {
+  const p = D.people.find(x=>x.id===id);
+  if(!p) return;
+  const officeIds = (p.office_ids||'').split(',').filter(Boolean);
+  const offices = officeIds.map(oid => D.offices.find(o=>o.id===parseInt(oid))).filter(Boolean);
+
+  document.getElementById('personModalContent').innerHTML = `
+    <h2>${esc(p.full_name)}</h2>
+    <div class="detail-grid">
+      <div class="detail-label">Rol</div><div class="detail-value"><span class="role-badge role-${p.role}">${ROLE_TR[p.role]||p.role}</span></div>
+      <div class="detail-label">Telefon</div><div class="detail-value">${p.phone ? `<a href="tel:${p.phone}" class="phone-link">${fmtPhone(p.phone)}</a> <a href="https://wa.me/${p.phone.replace('+','')}" target="_blank" class="wa-link">💬 WhatsApp</a>` : '—'}</div>
+      <div class="detail-label">E-posta</div><div class="detail-value">${p.email ? `<a href="mailto:${p.email}">${esc(p.email)}</a>` : '—'}</div>
+      <div class="detail-label">İlçeler</div><div class="detail-value">${esc(p.districts||'—')}</div>
+    </div>
+    ${offices.length ? `
+    <div class="detail-section">
+      <h4>Bağlı Ofisler (${offices.length})</h4>
+      ${offices.map(o => `
+        <div class="person-row">
+          <div><a href="#" onclick="closeModal('personModal');showOffice(${o.id});return false"><strong>${esc(o.name)}</strong></a> <span class="district-tag">${esc(o.district||'')}</span></div>
+          <div>${o.business_phone ? `<a href="tel:${o.business_phone}" class="phone-link">${fmtPhone(o.business_phone)}</a>` : '—'}</div>
+        </div>
+      `).join('')}
+    </div>` : ''}
+  `;
+  document.getElementById('personModal').classList.add('active');
+}
+
+// DATA QUALITY
+function renderQuality() {
+  // Count duplicate names
+  const nameCounts = {};
+  D.people.forEach(p => { const k = (p.full_name||'').toUpperCase().trim(); nameCounts[k] = (nameCounts[k]||0)+1; });
+  const dupNames = Object.values(nameCounts).filter(c => c > 1).reduce((a,c) => a + c - 1, 0);
+
+  // Count shared phones
+  const phoneCounts = {};
+  D.people.filter(p=>p.phone).forEach(p => { phoneCounts[p.phone] = (phoneCounts[p.phone]||0)+1; });
+  const sharedPhones = Object.entries(phoneCounts).filter(([,c]) => c > 1).length;
+
+  // Coverage rates
+  const phonePct = D.stats.people > 0 ? Math.round(D.stats.people_phone / D.stats.people * 100) : 0;
+  const emailPct = D.stats.people > 0 ? Math.round(D.stats.people_email / D.stats.people * 100) : 0;
+  const offPhonePct = D.stats.offices > 0 ? Math.round(D.stats.offices_phone / D.stats.offices * 100) : 0;
+
+  // People without any office link
+  const noOffice = D.people.filter(p => !p.office_ids || p.office_ids === '').length;
+
+  document.getElementById('qualityGrid').innerHTML = `
+    <div class="quality-card">
+      <h4>📱 Telefon Kapsamı</h4>
+      <div class="q-value ${phonePct >= 70 ? 'q-good' : phonePct >= 50 ? 'q-warn' : 'q-bad'}">%${phonePct}</div>
+      <div class="q-desc">${fmt(D.stats.people_phone)} / ${fmt(D.stats.people)} kişinin telefonu var</div>
+    </div>
+    <div class="quality-card">
+      <h4>👥 Mükerrer İsimler</h4>
+      <div class="q-value ${dupNames === 0 ? 'q-good' : dupNames < 50 ? 'q-warn' : 'q-bad'}">${fmt(dupNames)}</div>
+      <div class="q-desc">Aynı isimli fazladan kayıt sayısı</div>
+    </div>
+    <div class="quality-card">
+      <h4>📞 Ortak Telefonlar</h4>
+      <div class="q-value ${sharedPhones === 0 ? 'q-good' : sharedPhones < 10 ? 'q-warn' : 'q-bad'}">${fmt(sharedPhones)}</div>
+      <div class="q-desc">Birden fazla kişide aynı numara</div>
+    </div>
+    <div class="quality-card">
+      <h4>🏢 Ofis Telefon Kapsamı</h4>
+      <div class="q-value ${offPhonePct >= 70 ? 'q-good' : offPhonePct >= 50 ? 'q-warn' : 'q-bad'}">%${offPhonePct}</div>
+      <div class="q-desc">${fmt(D.stats.offices_phone)} / ${fmt(D.stats.offices)} ofisin telefonu var</div>
+    </div>
+    <div class="quality-card">
+      <h4>✉️ E-posta Kapsamı</h4>
+      <div class="q-value ${emailPct >= 30 ? 'q-good' : emailPct >= 15 ? 'q-warn' : 'q-bad'}">%${emailPct}</div>
+      <div class="q-desc">${fmt(D.stats.people_email)} / ${fmt(D.stats.people)} kişinin e-postası var</div>
+    </div>
+    <div class="quality-card">
+      <h4>🔗 Ofissiz Kişiler</h4>
+      <div class="q-value ${noOffice === 0 ? 'q-good' : noOffice < 100 ? 'q-warn' : 'q-bad'}">${fmt(noOffice)}</div>
+      <div class="q-desc">Hiçbir ofise bağlanmamış kişi</div>
+    </div>
+  `;
+}
+
+// PHONE CELL WITH WHATSAPP + COPY
+function phoneCell(phone) {
+  if(!phone) return '<span style="color:var(--text3)">—</span>';
+  const clean = phone.replace('+','');
+  return `<div class="phone-cell">
+    <a href="tel:${phone}" class="phone-link">${fmtPhone(phone)}</a>
+    <a href="https://wa.me/${clean}" target="_blank" class="wa-link" title="WhatsApp">💬</a>
+    <button class="copy-btn" onclick="copyPhone(this,'${phone}')" title="Kopyala">📋</button>
+  </div>`;
+}
+
+function copyPhone(btn, phone) {
+  navigator.clipboard.writeText(phone).then(() => {
+    btn.classList.add('copied'); btn.textContent = '✓';
+    setTimeout(() => { btn.classList.remove('copied'); btn.textContent = '📋'; }, 1500);
+  });
+}
+
+// UPDATED TIMESTAMP
+function renderUpdated() {
+  if(D.stats && D.stats.generated_at) {
+    document.getElementById('updatedBadge').textContent = '📅 ' + D.stats.generated_at;
+  } else {
+    document.getElementById('updatedBadge').textContent = '📅 ' + new Date().toLocaleDateString('tr-TR');
+  }
+}
+
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+document.getElementById('officeModal').addEventListener('click', e => {
+  if(e.target.classList.contains('modal-overlay')) closeModal('officeModal');
+});
+document.getElementById('personModal').addEventListener('click', e => {
+  if(e.target.classList.contains('modal-overlay')) closeModal('personModal');
+});
+
+// THEME
+function toggleTheme() {
+  document.documentElement.classList.toggle('light');
+  localStorage.setItem('theme', document.documentElement.classList.contains('light') ? 'light' : 'dark');
+}
+if(localStorage.getItem('theme')==='light') document.documentElement.classList.add('light');
+
+// EXPORT CSV
+function exportCSV() {
+  const tab = document.querySelector('.tab.active').dataset.tab;
+  let rows = [], headers = [];
+
+  if(tab === 'offices' || tab === 'overview' || tab === 'analytics') {
+    headers = ['Ad','İlçe','Telefon','Website','Marka','Tip','Adres','Kişi Sayısı'];
+    rows = D.offices.map(o => [o.name,o.district,o.business_phone,o.website,o.brand,o.office_type,o.address,o.kisi_sayisi]);
+  } else if(tab === 'people') {
+    headers = ['Ad Soyad','Rol','Telefon','E-posta','Ofisler','İlçeler'];
+    rows = D.people.map(p => [p.full_name,ROLE_TR[p.role]||p.role,p.phone,p.email,p.offices,p.districts]);
+  } else if(tab === 'phones') {
+    headers = ['Ad Soyad','Telefon','Rol','Ofisler','İlçeler'];
+    rows = D.people.filter(p=>p.phone).map(p => [p.full_name,p.phone,ROLE_TR[p.role]||p.role,p.offices,p.districts]);
+  }
+
+  let csv = '﻿' + headers.join(';') + '\n' + rows.map(r => r.map(v => `"${(v||'').toString().replace(/"/g,'""')}"`).join(';')).join('\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `agph_${tab}_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+// UTILS
+function fmt(n) { return (n||0).toLocaleString('tr-TR'); }
+function esc(s) { const d=document.createElement('div'); d.textContent=s||''; return d.innerHTML; }
+function fmtPhone(p) {
+  if(!p) return '';
+  const d = p.replace(/\D/g,'');
+  if(d.length===12 && d.startsWith('90')) return `0 (${d.slice(2,5)}) ${d.slice(5,8)} ${d.slice(8,10)} ${d.slice(10)}`;
+  return p;
+}
+
+// KEYBOARD
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') { closeModal('officeModal'); closeModal('personModal'); }
+});
+
+init();
+
+// PWA Service Worker
+if('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

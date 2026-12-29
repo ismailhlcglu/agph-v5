@@ -1,4 +1,4 @@
-const CACHE = 'agph-v5-r76';
+const CACHE = 'agph-v5-r101';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', e => {

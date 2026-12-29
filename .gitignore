@@ -1,9 +1,15 @@
-# Derleme çıktıları (oluşturulan dosyalar)
-agph_sifrelenmis.html
-
 # Şifre dosyası — ASLA commit etme
 .web_sifre
 
 # Veritabanı (GitHub Release'de tutulur)
 *.sqlite
 *.sqlite.bak*
+
+# Oluşturulan dosyalar (sifrele.py ve dashboard_veri_aktar.py çıktıları)
+dashboard/
+agph_sifrelenmis.html
+
+# İş dizinleri (import scriptleri, araştırma verileri, yedekler)
+zenginlestirme/
+arastirma/
+backups/

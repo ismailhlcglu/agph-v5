@@ -10,7 +10,11 @@ import os, sys, json, base64, hashlib, secrets
 # Paths
 BASE = os.path.dirname(os.path.abspath(__file__))
 DATA_JS = os.path.join(BASE, "dashboard", "data.js")
-TEMPLATE = os.path.join(BASE, "dashboard", "_dashboard_acik.html")
+# Şablon repo kökünde, oluşturulan dosyalar dashboard/ içinde
+TEMPLATE = os.path.join(BASE, "_dashboard_acik.html")
+# Fallback: eski yapı (dashboard/ içinde)
+if not os.path.isfile(TEMPLATE):
+    TEMPLATE = os.path.join(BASE, "dashboard", "_dashboard_acik.html")
 OUTPUT = os.path.join(BASE, "dashboard", "agph_sifrelenmis.html")
 SIFRE_FILE = os.path.join(BASE, ".web_sifre")
 

@@ -3,51 +3,45 @@
 AGPH v5 — Tek Komutla Kurulum Scripti
 ======================================
 
-Bu script yeni bir bilgisayarda AGPH v5 sistemini sıfırdan kurar.
+Yeni bilgisayarda ilk kurulum:
 
-Kullanım:
+    git clone https://github.com/ismailhlcglu/agph-v5.git
+    cd agph-v5
     python bootstrap.py
 
-Gereksinimler:
-    - Python 3.11+
-    - Git (PATH'te)
-    - GitHub CLI (gh) — veritabanı indirmek için (opsiyonel)
-    - pip install cryptography
+Bu script repo'nun kök dizininden çalıştırılır.
+Tüm path'ler __file__ konumuna göre hesaplanır — hangi bilgisayar,
+hangi kullanıcı olursa olsun çalışır.
 
 Yaptıkları:
-    1. Çalışma dizini oluşturur
-    2. GitHub'dan repo'yu klonlar (push için)
-    3. Release'den veritabanını indirir
-    4. Dashboard şifresi oluşturur/yükler
-    5. Temel scriptleri yerine koyar
-    6. İlk veri dışa aktarımını yapar
-    7. Dashboard'u şifreler
-    8. Durumu raporlar
+    1. Git kimliğini ayarlar (SiberLab)
+    2. Release'den veritabanını indirir (yoksa)
+    3. Dashboard şifresi oluşturur/yükler
+    4. cryptography kütüphanesini kurar
+    5. Veri dışa aktarır (data.js)
+    6. Dashboard'u şifreler
+    7. Çalışma alt dizinlerini oluşturur
+    8. Durum raporu verir
 """
 
 import os
 import sys
-import shutil
 import subprocess
 import secrets
 import json
-import tempfile
 from pathlib import Path
-from datetime import datetime
 
 # ============================================================
-# YAPILANDIRMA
+# TÜM PATH'LER BURADAN HESAPLANIR — HARDCODE YOK
 # ============================================================
+BASE = os.path.dirname(os.path.abspath(__file__))
+
+# Yapılandırma sabitleri
 REPO_URL = "https://github.com/ismailhlcglu/agph-v5.git"
 REPO_OWNER = "ismailhlcglu"
 REPO_NAME = "agph-v5"
 GIT_USER = "SiberLab"
 GIT_EMAIL = "lab@local"
-BRANCH = "main"
-
-# Çalışma dizini — kullanıcı isteğe bağlı değiştirebilir
-WORK_DIR = os.environ.get("AGPH_WORK_DIR",
-    os.path.join(tempfile.gettempdir(), "agph-work2"))
 
 # ============================================================
 # YARDIMCI FONKSİYONLAR
@@ -55,7 +49,7 @@ WORK_DIR = os.environ.get("AGPH_WORK_DIR",
 def run(cmd, cwd=None, check=True, capture=False):
     """Shell komutu çalıştır."""
     print(f"  → {cmd}")
-    r = subprocess.run(cmd, shell=True, cwd=cwd,
+    r = subprocess.run(cmd, shell=True, cwd=cwd or BASE,
                        capture_output=capture, text=True)
     if check and r.returncode != 0:
         if capture:
@@ -79,55 +73,61 @@ def fail(msg):
     sys.exit(1)
 
 # ============================================================
-# ADIM 1: ÇALIŞMA DİZİNİ
+# ADIM 1: GIT KİMLİĞİ
 # ============================================================
-def setup_work_dir():
-    header("ADIM 1: Çalışma dizini oluşturuluyor")
-    os.makedirs(WORK_DIR, exist_ok=True)
-    for sub in ["dashboard", "zenginlestirme", "arastirma", "backups", "data"]:
-        os.makedirs(os.path.join(WORK_DIR, sub), exist_ok=True)
-    ok(f"Çalışma dizini: {WORK_DIR}")
-    return WORK_DIR
+def setup_git():
+    header("ADIM 1: Git kimliği ayarlanıyor")
+
+    # .git dizini var mı kontrol et
+    if not os.path.isdir(os.path.join(BASE, ".git")):
+        warn("Bu dizin bir git reposu değil.")
+        warn("Önce klonlayın: git clone https://github.com/ismailhlcglu/agph-v5.git")
+        warn("Sonra: cd agph-v5 && python bootstrap.py")
+        return False
+
+    run(f'git config user.name "{GIT_USER}"')
+    run(f'git config user.email "{GIT_EMAIL}"')
+    ok(f"Git: {GIT_USER} <{GIT_EMAIL}>")
+
+    # Uzak repo doğrula
+    remote = run("git remote get-url origin", capture=True, check=False)
+    if remote:
+        ok(f"Remote: {remote}")
+    else:
+        warn("origin remote bulunamadı")
+
+    return True
 
 # ============================================================
-# ADIM 2: PUSH REPO KLONLA
+# ADIM 2: VERİTABANI İNDİR
 # ============================================================
-def clone_push_repo(work):
-    header("ADIM 2: Push repo klonlanıyor")
-    push_dir = os.path.join(work, "agph-v5-push")
-
-    if os.path.isdir(os.path.join(push_dir, ".git")):
-        ok(f"Push repo zaten mevcut: {push_dir}")
-        run("git pull origin main", cwd=push_dir, check=False)
-        return push_dir
-
-    run(f'git clone {REPO_URL} "{push_dir}"')
-    run(f'git config user.name "{GIT_USER}"', cwd=push_dir)
-    run(f'git config user.email "{GIT_EMAIL}"', cwd=push_dir)
-    ok(f"Push repo klonlandı: {push_dir}")
-    return push_dir
-
-# ============================================================
-# ADIM 3: VERİTABANI İNDİR
-# ============================================================
-def download_database(work):
-    header("ADIM 3: Veritabanı kontrol ediliyor")
-    db_path = os.path.join(work, "adana.sqlite")
+def download_database():
+    header("ADIM 2: Veritabanı kontrol ediliyor")
+    db_path = os.path.join(BASE, "adana.sqlite")
 
     if os.path.isfile(db_path):
         size_mb = os.path.getsize(db_path) / 1024 / 1024
         ok(f"Veritabanı mevcut: {size_mb:.1f} MB")
         return db_path
 
-    # GitHub Release'den indir
+    # GitHub Release'den indir (gh CLI)
     print("  Veritabanı bulunamadı. GitHub Release'den indiriliyor...")
-
-    # gh CLI ile dene
     gh_check = run("gh --version", capture=True, check=False)
     if gh_check:
         result = run(
+            f'gh release download db-latest --repo {REPO_OWNER}/{REPO_NAME} '
+            f'--pattern "adana.sqlite" --dir "{BASE}"',
+            capture=True, check=False
+        )
+        if result is not None and os.path.isfile(db_path):
+            size_mb = os.path.getsize(db_path) / 1024 / 1024
+            ok(f"Veritabanı indirildi: {size_mb:.1f} MB")
+            return db_path
+
+        # latest tag ile de dene
+        result = run(
             f'gh release download latest --repo {REPO_OWNER}/{REPO_NAME} '
-            f'--pattern "adana.sqlite" --dir "{work}"',
+            f'--pattern "adana.sqlite" --dir "{BASE}"',
             capture=True, check=False
         )
         if result is not None and os.path.isfile(db_path):
@@ -137,69 +137,43 @@ def download_database(work):
 
     # curl ile dene
     print("  gh ile indirilemedi. curl deneniyor...")
-    api_url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases/latest"
+    api_url = f"https://api.github.com/repos/{REPO_OWNER}/{REPO_NAME}/releases"
     result = run(f'curl -sL "{api_url}"', capture=True, check=False)
     if result:
         try:
-            release = json.loads(result)
-            for asset in release.get("assets", []):
-                if asset["name"] == "adana.sqlite":
-                    dl_url = asset["browser_download_url"]
-                    run(f'curl -L -o "{db_path}" "{dl_url}"')
-                    if os.path.isfile(db_path):
-                        size_mb = os.path.getsize(db_path) / 1024 / 1024
-                        ok(f"Veritabanı indirildi: {size_mb:.1f} MB")
-                        return db_path
-        except (json.JSONDecodeError, KeyError):
+            releases = json.loads(result)
+            if isinstance(releases, list):
+                for release in releases:
+                    for asset in release.get("assets", []):
+                        if asset["name"] == "adana.sqlite":
+                            dl_url = asset["browser_download_url"]
+                            run(f'curl -L -o "{db_path}" "{dl_url}"')
+                            if os.path.isfile(db_path):
+                                size_mb = os.path.getsize(db_path) / 1024 / 1024
+                                ok(f"Veritabanı indirildi: {size_mb:.1f} MB")
+                                return db_path
+        except (json.JSONDecodeError, KeyError, TypeError):
             pass
 
     warn("Veritabanı indirilemedi!")
-    warn("Lütfen adana.sqlite dosyasını şu yollardan biriyle temin edin:")
-    warn(f"  1. Mevcut yedeğinizden '{work}' dizinine kopyalayın")
-    warn(f"  2. gh release download latest --repo ismailhlcglu/agph-v5 --pattern 'adana.sqlite'")
-    warn(f"  3. Google Drive / OneDrive yedeğinizden indirin")
-    warn(f"Hedef: {db_path}")
+    warn("Manuel yöntemler:")
+    warn(f"  1. 'gh release download --repo ismailhlcglu/agph-v5 --pattern adana.sqlite'")
+    warn(f"  2. USB/Drive yedeğinden kopyala → {db_path}")
+    warn(f"  3. E-posta ile sahibinden iste")
     return None
 
 # ============================================================
-# ADIM 4: DASHBOARD DOSYALARI
+# ADIM 3: ŞİFRE YÖNETİMİ
 # ============================================================
-def setup_dashboard(work, push_dir):
-    header("ADIM 4: Dashboard dosyaları ayarlanıyor")
-    dash_dir = os.path.join(work, "dashboard")
-
-    # Push repo'dan kopyala
-    for f in ["manifest.json", "sw.js", "icon-192.png", "icon-512.png"]:
-        src = os.path.join(push_dir, f)
-        dst = os.path.join(dash_dir, f)
-        if os.path.isfile(src) and not os.path.isfile(dst):
-            shutil.copy2(src, dst)
-            ok(f"Kopyalandı: {f}")
-
-    # _dashboard_acik.html kontrolü
-    template = os.path.join(dash_dir, "_dashboard_acik.html")
-    if not os.path.isfile(template):
-        # Push repo'daki index.html şifreli — template'i repo'dan alamayız
-        # Kullanıcıya uyarı ver
-        warn("_dashboard_acik.html bulunamadı.")
-        warn("Bu dosya şifreli dashboard'un açık şablonudur.")
-        warn("Önceki bir yedekten veya orijinal kaynaktan temin edilmelidir.")
-    else:
-        ok(f"Dashboard şablonu mevcut")
-
-    return dash_dir
-
-# ============================================================
-# ADIM 5: ŞİFRE YÖNETİMİ
-# ============================================================
-def setup_password(work):
-    header("ADIM 5: Dashboard şifresi")
-    sifre_file = os.path.join(work, ".web_sifre")
+def setup_password():
+    header("ADIM 3: Dashboard şifresi")
+    sifre_file = os.path.join(BASE, ".web_sifre")
 
     if os.path.isfile(sifre_file):
         with open(sifre_file, "r") as f:
             pwd = f.read().strip()
         ok(f"Mevcut şifre yüklendi ({len(pwd)} karakter)")
+        warn("⚠️ Mevcut dashboard farklı şifreyle şifrelenmişse, eski şifreyi kullanın")
         return pwd
 
     # Yeni şifre oluştur
@@ -207,14 +181,15 @@ def setup_password(work):
     with open(sifre_file, "w") as f:
         f.write(pwd)
     ok(f"Yeni şifre oluşturuldu ({len(pwd)} karakter)")
-    ok(f"Şifre dosyası: {sifre_file}")
+    warn("ÖNEMLİ: Bu şifreyi güvenli bir yere kaydedin!")
+    warn(f"Dosya: {sifre_file}")
     return pwd
 
 # ============================================================
-# ADIM 6: PYTHON GEREKSİNİMLERİ
+# ADIM 4: PYTHON GEREKSİNİMLERİ
 # ============================================================
 def install_requirements():
-    header("ADIM 6: Python gereksinimleri")
+    header("ADIM 4: Python gereksinimleri")
 
     try:
         from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -228,85 +203,92 @@ def install_requirements():
             ok("cryptography kuruldu")
             return True
         except ImportError:
-            warn("cryptography kurulamadı. pip install cryptography komutunu çalıştırın.")
+            warn("cryptography kurulamadı!")
+            warn("Manuel: pip install cryptography")
             return False
 
 # ============================================================
-# ADIM 7: SCRIPTLERİ KOPYALA
+# ADIM 5: VERİ DIŞA AKTARMA
 # ============================================================
-def setup_scripts(work, push_dir):
-    header("ADIM 7: Kritik scriptler")
+def export_data():
+    header("ADIM 5: Veri dışa aktarma")
 
-    # sifrele.py ve dashboard_veri_aktar.py push repo'da ise kopyala
-    for script in ["sifrele.py", "dashboard_veri_aktar.py"]:
-        src = os.path.join(push_dir, script)
-        dst = os.path.join(work, script)
-        if os.path.isfile(src) and not os.path.isfile(dst):
-            shutil.copy2(src, dst)
-            ok(f"Kopyalandı: {script}")
-        elif os.path.isfile(dst):
-            ok(f"Mevcut: {script}")
-        else:
-            warn(f"{script} bulunamadı — CLAUDE.md'deki talimatlara göre oluşturulabilir")
-
-# ============================================================
-# ADIM 8: VERİ DIŞA AKTARMA VE ŞİFRELEME
-# ============================================================
-def export_and_encrypt(work):
-    header("ADIM 8: Veri dışa aktarma ve şifreleme")
-
-    db_path = os.path.join(work, "adana.sqlite")
-    export_script = os.path.join(work, "dashboard_veri_aktar.py")
-    encrypt_script = os.path.join(work, "sifrele.py")
+    db_path = os.path.join(BASE, "adana.sqlite")
+    export_script = os.path.join(BASE, "dashboard_veri_aktar.py")
 
     if not os.path.isfile(db_path):
         warn("Veritabanı mevcut değil — dışa aktarma atlanıyor")
         return False
 
-    if os.path.isfile(export_script):
-        print("  Veri dışa aktarılıyor...")
-        run(f'"{sys.executable}" -I "{export_script}"', cwd=work, check=False)
-        data_js = os.path.join(work, "dashboard", "data.js")
-        if os.path.isfile(data_js):
-            size_kb = os.path.getsize(data_js) / 1024
-            ok(f"data.js oluşturuldu: {size_kb:.0f} KB")
-        else:
-            warn("data.js oluşturulamadı")
-            return False
-    else:
-        warn("dashboard_veri_aktar.py mevcut değil — dışa aktarma atlanıyor")
+    if not os.path.isfile(export_script):
+        warn("dashboard_veri_aktar.py bulunamadı")
         return False
 
-    if os.path.isfile(encrypt_script):
-        print("  Dashboard şifreleniyor...")
-        template = os.path.join(work, "dashboard", "_dashboard_acik.html")
-        if os.path.isfile(template):
-            run(f'"{sys.executable}" -I "{encrypt_script}"', cwd=work, check=False)
-            encrypted = os.path.join(work, "dashboard", "agph_sifrelenmis.html")
-            if os.path.isfile(encrypted):
-                size_kb = os.path.getsize(encrypted) / 1024
-                ok(f"Şifreli dashboard oluşturuldu: {size_kb:.0f} KB")
-                return True
-            else:
-                warn("Şifreleme başarısız")
-        else:
-            warn("Dashboard şablonu (_dashboard_acik.html) bulunamadı")
+    print("  Veri dışa aktarılıyor...")
+    run(f'"{sys.executable}" -I "{export_script}"', check=False)
+
+    data_js = os.path.join(BASE, "dashboard", "data.js")
+    if os.path.isfile(data_js):
+        size_kb = os.path.getsize(data_js) / 1024
+        ok(f"data.js oluşturuldu: {size_kb:.0f} KB")
+        return True
     else:
-        warn("sifrele.py mevcut değil — şifreleme atlanıyor")
-
-    return False
+        warn("data.js oluşturulamadı")
+        return False
 
 # ============================================================
-# ADIM 9: DURUM RAPORU
+# ADIM 6: ŞİFRELEME
 # ============================================================
-def status_report(work):
+def encrypt_dashboard():
+    header("ADIM 6: Dashboard şifreleme")
+
+    encrypt_script = os.path.join(BASE, "sifrele.py")
+    template = os.path.join(BASE, "_dashboard_acik.html")
+    data_js = os.path.join(BASE, "dashboard", "data.js")
+
+    if not os.path.isfile(encrypt_script):
+        warn("sifrele.py bulunamadı")
+        return False
+
+    if not os.path.isfile(template):
+        warn("_dashboard_acik.html bulunamadı")
+        warn("Bu dosya şifreli dashboard'un açık şablonudur")
+        return False
+
+    if not os.path.isfile(data_js):
+        warn("dashboard/data.js mevcut değil — önce veri dışa aktarın")
+        return False
+
+    print("  Dashboard şifreleniyor...")
+    run(f'"{sys.executable}" -I "{encrypt_script}"', check=False)
+
+    encrypted = os.path.join(BASE, "dashboard", "agph_sifrelenmis.html")
+    if os.path.isfile(encrypted):
+        size_kb = os.path.getsize(encrypted) / 1024
+        ok(f"Şifreli dashboard oluşturuldu: {size_kb:.0f} KB")
+        return True
+    else:
+        warn("Şifreleme başarısız oldu")
+        return False
+
+# ============================================================
+# ADIM 7: ALT DİZİNLER
+# ============================================================
+def create_subdirs():
+    header("ADIM 7: Çalışma alt dizinleri")
+    for sub in ["dashboard", "zenginlestirme", "arastirma", "backups"]:
+        path = os.path.join(BASE, sub)
+        os.makedirs(path, exist_ok=True)
+    ok("Alt dizinler hazır: dashboard, zenginlestirme, arastirma, backups")
+
+# ============================================================
+# ADIM 8: DURUM RAPORU
+# ============================================================
+def status_report():
     header("DURUM RAPORU")
 
-    db_path = os.path.join(work, "adana.sqlite")
-    push_dir = os.path.join(work, "agph-v5-push")
-
-    print(f"  📁 Çalışma dizini: {work}")
-    print(f"  📁 Push repo: {push_dir}")
+    db_path = os.path.join(BASE, "adana.sqlite")
+    print(f"  📁 Proje dizini: {BASE}")
 
     if os.path.isfile(db_path):
         import sqlite3
@@ -327,26 +309,42 @@ def status_report(work):
         print(f"     Telefonlu:    {phones:,} (%{ratio:.1f})")
         print(f"     Kanıt:        {evidence:,}")
         print(f"     Import Run:   {imports}")
-
         con.close()
     else:
-        print("  ⚠️  Veritabanı mevcut değil")
+        print("  ⚠️  Veritabanı mevcut değil — yukarıdaki talimatları takip edin")
 
     # Dashboard durumu
-    encrypted = os.path.join(work, "dashboard", "agph_sifrelenmis.html")
+    encrypted = os.path.join(BASE, "dashboard", "agph_sifrelenmis.html")
     if os.path.isfile(encrypted):
         size_kb = os.path.getsize(encrypted) / 1024
         print(f"\n  🔒 Dashboard: şifreli ({size_kb:.0f} KB)")
+
+    index_html = os.path.join(BASE, "index.html")
+    if os.path.isfile(index_html):
+        print(f"  📄 index.html: mevcut (GitHub Pages'te sunulur)")
     else:
-        print(f"\n  ⚠️  Dashboard henüz şifrelenmemiş")
+        print(f"  ⚠️  index.html: yok — şifreli dashboard'u kopyalayın")
 
-    sifre_file = os.path.join(work, ".web_sifre")
-    if os.path.isfile(sifre_file):
-        print(f"  🔑 Şifre dosyası: {sifre_file}")
+    sifre = os.path.join(BASE, ".web_sifre")
+    if os.path.isfile(sifre):
+        print(f"  🔑 Şifre: .web_sifre mevcut")
 
-    print(f"\n  🌐 Dashboard URL: https://ismailhlcglu.github.io/agph-v5/")
+    print(f"\n  🌐 Dashboard: https://ismailhlcglu.github.io/agph-v5/")
+    print(f"  📖 CLAUDE.md: Tüm sistem dokümantasyonu bu dosyada")
+
+    print(f"\n  SONRAKİ ADIMLAR:")
+    if not os.path.isfile(db_path):
+        print(f"  1. adana.sqlite dosyasını bu dizine koyun")
+        print(f"  2. python bootstrap.py tekrar çalıştırın")
+    elif not os.path.isfile(encrypted):
+        print(f"  1. python -I dashboard_veri_aktar.py")
+        print(f"  2. python -I sifrele.py")
+        print(f"  3. copy dashboard\\agph_sifrelenmis.html index.html")
+    else:
+        print(f"  ✅ Sistem hazır! Veri toplamaya başlayabilirsiniz.")
+
     print(f"\n{'='*60}")
-    print("  ✅ KURULUM TAMAMLANDI")
+    print("  ✅ BOOTSTRAP TAMAMLANDI")
     print(f"{'='*60}\n")
 
 # ============================================================
@@ -357,29 +355,30 @@ def main():
 ╔══════════════════════════════════════════════════════╗
 ║  AGPH v5 — Adana Gayrimenkul Bilgi Havuzu           ║
 ║  Tek Komutla Kurulum Scripti                         ║
-║  Versiyon: R102 (29 Aralık 2026)                     ║
+║  github.com/ismailhlcglu/agph-v5                     ║
 ╚══════════════════════════════════════════════════════╝
     """)
 
-    # Git kontrolü
+    # Ortam kontrolleri
+    print(f"  Python: {sys.version.split()[0]}")
+    print(f"  Dizin:  {BASE}")
+
     git_check = run("git --version", capture=True, check=False)
     if not git_check:
-        fail("Git bulunamadı! Lütfen Git yükleyin: https://git-scm.com")
+        fail("Git bulunamadı! https://git-scm.com adresinden yükleyin")
 
-    # Python sürüm kontrolü
-    if sys.version_info < (3, 11):
-        warn(f"Python {sys.version} — 3.11+ önerilir")
+    if sys.version_info < (3, 10):
+        warn(f"Python {sys.version} — 3.10+ önerilir")
 
-    # Adımları çalıştır
-    work = setup_work_dir()
-    push_dir = clone_push_repo(work)
-    download_database(work)
-    setup_dashboard(work, push_dir)
-    setup_password(work)
+    # Adımlar
+    setup_git()
+    download_database()
+    setup_password()
     install_requirements()
-    setup_scripts(work, push_dir)
-    export_and_encrypt(work)
-    status_report(work)
+    create_subdirs()
+    export_data()
+    encrypt_dashboard()
+    status_report()
 
 if __name__ == "__main__":
     main()
